@@ -160,6 +160,40 @@ let moonAngle = 0;
 // ========================================
 
 const raycaster = new THREE.Raycaster();
+let selectedPhoto = null;
+
+const photoOverlay = document.createElement("div");
+
+photoOverlay.style.cssText = `
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 3, 20, 0.88);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+`;
+
+const enlargedPhoto = document.createElement("img");
+
+enlargedPhoto.style.cssText = `
+    max-width: 85%;
+    max-height: 80%;
+    object-fit: contain;
+    border: 3px solid #ffb6dc;
+    border-radius: 16px;
+    box-shadow: 0 0 35px #ff69b4;
+`;
+
+photoOverlay.appendChild(enlargedPhoto);
+document.body.appendChild(photoOverlay);
+
+photoOverlay.addEventListener("click", () => {
+    photoOverlay.style.display = "none";
+    selectedPhoto = null;
+});
 const pointer = new THREE.Vector2();
 
 function handleHeartClick(event) {
@@ -210,6 +244,32 @@ window.addEventListener(
     "click",
     handleHeartClick
 );
+function handlePhotoClick(event) {
+    if (!experienceStarted || photoOverlay.style.display === "flex") {
+        return;
+    }
+
+    pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+    raycaster.setFromCamera(pointer, camera);
+
+    const intersections = raycaster.intersectObjects(
+        photos.children,
+        true
+    );
+
+    if (intersections.length === 0) return;
+
+    const photo = intersections[0].object;
+
+    if (!photo.material.map) return;
+
+    enlargedPhoto.src = photo.material.map.image.src;
+    photoOverlay.style.display = "flex";
+}
+
+window.addEventListener("click", handlePhotoClick);
 
 // ========================================
 // BOTÃO INICIAL
