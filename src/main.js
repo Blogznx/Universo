@@ -84,13 +84,13 @@ const heartMessage =
     document.getElementById("heart-message");
 
 const heartMessages = [
-    "Você faz meu universo mais bonito 💖",
+    "Você faz o universo mais bonito 💖",
     "Meu lugar favorito sempre será ao seu lado ✨",
-    "Eu te escolheria em todas as vidas 💕",
+    "Eu te adoro 💕",
     "Você é a parte mais bonita dos meus dias 🌸",
     "Que sorte a minha ter encontrado você 💗",
     "Estou sempre contigo, não importa a distância 🌌",
-    "Eu te vivo, Vitória 💖"
+    "Eu te Lovo Luisa 💖"
 ];
 
 let heartMessageTimeout;
