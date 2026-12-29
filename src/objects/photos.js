@@ -16,7 +16,6 @@ export function createPhotos() {
     const loader = new THREE.TextureLoader();
 
     const photoObjects = [];
-
     const radius = 8;
 
     photoPaths.forEach((path, index) => {
@@ -25,15 +24,18 @@ export function createPhotos() {
             (texture) => {
                 texture.colorSpace = THREE.SRGBColorSpace;
 
+                const geometry = new THREE.PlaneGeometry(1.8, 1.35);
+
                 const material = new THREE.MeshBasicMaterial({
                     map: texture,
-                    side: THREE.DoubleSide
+                    side: THREE.DoubleSide,
+                    transparent: true
                 });
 
-                const geometry = new THREE.PlaneGeometry(1.8, 1.35);
                 const photo = new THREE.Mesh(geometry, material);
 
-                const angle = (index / photoPaths.length) * Math.PI * 2;
+                const angle =
+                    (index / photoPaths.length) * Math.PI * 2;
 
                 photo.position.set(
                     Math.cos(angle) * radius,
@@ -43,14 +45,40 @@ export function createPhotos() {
 
                 photo.lookAt(0, 0, 0);
 
+                // Moldura luminosa
+                const frameGeometry = new THREE.EdgesGeometry(
+                    new THREE.PlaneGeometry(1.92, 1.47)
+                );
+
+                const frameMaterial = new THREE.LineBasicMaterial({
+                    color: 0xff80c8,
+                    transparent: true,
+                    opacity: 0.95
+                });
+
                 const frame = new THREE.LineSegments(
-                    new THREE.EdgesGeometry(geometry),
-                    new THREE.LineBasicMaterial({
-                        color: 0xffb6dc
+                    frameGeometry,
+                    frameMaterial
+                );
+
+                frame.position.z = 0.015;
+                photo.add(frame);
+
+                // Luz decorativa ao redor
+                const glow = new THREE.Sprite(
+                    new THREE.SpriteMaterial({
+                        color: 0xff69b4,
+                        transparent: true,
+                        opacity: 0.18,
+                        blending: THREE.AdditiveBlending,
+                        depthWrite: false
                     })
                 );
 
-                photo.add(frame);
+                glow.scale.set(2.5, 2, 1);
+                glow.position.z = -0.04;
+
+                photo.add(glow);
 
                 photo.userData.baseY = photo.position.y;
                 photo.userData.floatOffset = index;
