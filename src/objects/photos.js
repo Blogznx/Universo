@@ -106,6 +106,7 @@ export function createPhotos() {
                     );
 
                     star.userData.floatOffset = Math.random() * Math.PI * 2;
+                    star.userData.baseY = star.position.y;
                     star.userData.baseScale = 0.7 + Math.random() * 0.8;
 
                     particles.add(star);
