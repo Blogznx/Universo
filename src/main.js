@@ -74,7 +74,7 @@ let experienceStartTime = 0;
 controls.enabled = false;
 
 // ========================================
-// MENSAGEM AO CLICAR NOS CORAÇÕES
+// MENSAGEM DOS CORAÇÕES
 // ========================================
 
 const heartMessage = document.getElementById("heart-message");
@@ -125,7 +125,7 @@ const galaxy = createGalaxy();
 const photos = createPhotos();
 
 // ========================================
-// ADICIONA TUDO À CENA
+// ADICIONA À CENA
 // ========================================
 
 scene.add(planet);
@@ -142,7 +142,7 @@ scene.add(galaxy);
 scene.add(photos);
 
 // ========================================
-// RELÓGIO E VARIÁVEIS
+// RELÓGIO
 // ========================================
 
 const clock = new THREE.Clock();
@@ -230,13 +230,9 @@ photoOverlay.addEventListener("click", (event) => {
 // ========================================
 
 function handleHeartClick(event) {
-    if (!experienceStarted) {
-        return;
-    }
+    if (!experienceStarted) return;
 
-    if (photoOverlay.style.display === "flex") {
-        return;
-    }
+    if (photoOverlay.style.display === "flex") return;
 
     pointer.x =
         (event.clientX / window.innerWidth) * 2 - 1;
@@ -251,16 +247,13 @@ function handleHeartClick(event) {
         true
     );
 
-    if (intersections.length === 0) {
-        return;
-    }
+    if (intersections.length === 0) return;
 
     const randomIndex = Math.floor(
         Math.random() * heartMessages.length
     );
 
     heartMessage.textContent = heartMessages[randomIndex];
-
     heartMessage.classList.add("visible");
 
     clearTimeout(heartMessageTimeout);
@@ -277,13 +270,9 @@ window.addEventListener("click", handleHeartClick);
 // ========================================
 
 function handlePhotoClick(event) {
-    if (!experienceStarted) {
-        return;
-    }
+    if (!experienceStarted) return;
 
-    if (photoOverlay.style.display === "flex") {
-        return;
-    }
+    if (photoOverlay.style.display === "flex") return;
 
     const rect = renderer.domElement.getBoundingClientRect();
 
@@ -318,27 +307,20 @@ function handlePhotoClick(event) {
             object = object.parent;
         }
 
-        if (photo) {
-            break;
-        }
+        if (photo) break;
     }
 
-    if (!photo) {
-        return;
-    }
+    if (!photo) return;
 
     const texture = photo.material.map;
 
-    if (!texture.image || !texture.image.src) {
-        return;
-    }
+    if (!texture.image || !texture.image.src) return;
 
     clearTimeout(photoCloseTimeout);
 
     enlargedPhoto.src = texture.image.src;
 
     photoOverlay.style.display = "flex";
-
     photoOverlay.style.transition = "none";
     photoOverlay.style.opacity = "0";
 
@@ -401,9 +383,7 @@ document.addEventListener(
 function animate() {
     requestAnimationFrame(animate);
 
-    if (!pageVisible) {
-        return;
-    }
+    if (!pageVisible) return;
 
     const deltaTime = clock.getDelta();
     const elapsedTime = clock.elapsedTime;
@@ -418,27 +398,27 @@ function animate() {
 
     controls.update();
 
-    // Planeta
+    // PLANETA
     planet.rotation.y += 0.003;
 
-    // Nuvens
+    // NUVENS
     clouds.rotation.y += 0.0035;
 
-    // Anel
+    // ANEL
     ring.rotation.y += 0.001;
 
-    // Estrelas
+    // ESTRELAS
     stars.rotation.y += 0.0002;
     stars.rotation.x += 0.00003;
 
-    // Galáxia
+    // GALÁXIA
     galaxy.rotation.y += 0.0004;
 
-    // Nebulosas
+    // NEBULOSAS
     nebulas.rotation.y += 0.0001;
     nebulas.rotation.z += 0.00003;
 
-    // Lua orbitando
+    // LUA
     moonAngle += 0.005;
 
     moon.position.x = Math.cos(moonAngle) * 4;
@@ -446,7 +426,7 @@ function animate() {
 
     moon.rotation.y += 0.002;
 
-    // Corações
+    // CORAÇÕES
     hearts.children.forEach((heart) => {
         const data = heart.userData;
 
@@ -468,7 +448,7 @@ function animate() {
         heart.rotation.z += 0.004;
     });
 
-    // Flores
+    // FLORES
     flowers.children.forEach((flower) => {
         const data = flower.userData;
 
@@ -490,7 +470,7 @@ function animate() {
         flower.rotation.y += 0.003;
     });
 
-    // Mensagens
+    // MENSAGENS
     messages.children.forEach((message) => {
         const data = message.userData;
 
@@ -525,7 +505,7 @@ function animate() {
         }
     });
 
-    // Fotos flutuando
+    // FOTOS E PARTÍCULAS
     photos.children.forEach((photo) => {
         const data = photo.userData;
 
@@ -536,9 +516,28 @@ function animate() {
             ) * 0.2;
 
         photo.lookAt(camera.position);
+
+        // ANIMAÇÃO DAS PEQUENAS ESTRELAS
+        if (data.particles) {
+            data.particles.children.forEach((star) => {
+                const offset = star.userData.floatOffset;
+
+                const pulse =
+                    0.65 +
+                    Math.sin(elapsedTime * 2.5 + offset) * 0.35;
+
+                star.scale.setScalar(
+                    star.userData.baseScale * pulse
+                );
+
+                star.position.y =
+                    star.userData.baseY +
+                    Math.sin(elapsedTime * 1.2 + offset) * 0.035;
+            });
+        }
     });
 
-    // Renderização
+    // RENDERIZAÇÃO
     composer.render();
 }
 
