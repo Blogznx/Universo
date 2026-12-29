@@ -1,6 +1,6 @@
+
 import "./style.css";
 import "./core/loadingManager.js";
-import { createPhotos } from "./objects/photos.js";
 import * as THREE from "three";
 
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -27,6 +27,7 @@ import { createNebulas } from "./objects/nebula.js";
 import { createHearts } from "./objects/hearts.js";
 import { createFlowers } from "./objects/flowers.js";
 import { createMessages } from "./objects/messages.js";
+import { createPhotos } from "./objects/photos.js";
 
 // ========================================
 // CONTROLES DA CÂMERA
@@ -41,14 +42,10 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.05;
 controls.maxDistance = 40;
 controls.minDistance = 3;
-
 controls.enablePan = false;
 
-controls.rotateSpeed =
-    isMobile ? 0.45 : 0.7;
-
-controls.zoomSpeed =
-    isMobile ? 0.55 : 1;
+controls.rotateSpeed = isMobile ? 0.45 : 0.7;
+controls.zoomSpeed = isMobile ? 0.55 : 1;
 
 controls.touches = {
     ONE: THREE.TOUCH.ROTATE,
@@ -74,15 +71,13 @@ const startButton = document.getElementById("start-button");
 let experienceStarted = false;
 let experienceStartTime = 0;
 
-// Bloqueia os controles antes do clique inicial
 controls.enabled = false;
 
 // ========================================
 // MENSAGEM AO CLICAR NOS CORAÇÕES
 // ========================================
 
-const heartMessage =
-    document.getElementById("heart-message");
+const heartMessage = document.getElementById("heart-message");
 
 const heartMessages = [
     "Você faz o universo mais bonito 💖",
@@ -146,7 +141,6 @@ scene.add(stars);
 scene.add(galaxy);
 scene.add(photos);
 
-
 // ========================================
 // RELÓGIO E VARIÁVEIS
 // ========================================
@@ -156,22 +150,26 @@ const clock = new THREE.Clock();
 let moonAngle = 0;
 
 // ========================================
-// RAYCASTER PARA CLICAR NOS CORAÇÕES
+// RAYCASTER
 // ========================================
 
 const raycaster = new THREE.Raycaster();
-let selectedPhoto = null;
+const pointer = new THREE.Vector2();
+
+// ========================================
+// AMPLIAÇÃO DAS FOTOS
+// ========================================
 
 const photoOverlay = document.createElement("div");
 
 photoOverlay.style.cssText = `
     position: fixed;
     inset: 0;
-    background: rgba(5, 3, 20, 0.88);
+    background: rgba(5, 3, 20, 0.90);
     display: none;
     align-items: center;
     justify-content: center;
-    z-index: 9999;
+    z-index: 99999;
     cursor: pointer;
     backdrop-filter: blur(8px);
 `;
@@ -179,8 +177,10 @@ photoOverlay.style.cssText = `
 const enlargedPhoto = document.createElement("img");
 
 enlargedPhoto.style.cssText = `
-    max-width: 85%;
-    max-height: 80%;
+    max-width: 85vw;
+    max-height: 80vh;
+    width: auto;
+    height: auto;
     object-fit: contain;
     border: 3px solid #ffb6dc;
     border-radius: 16px;
@@ -190,11 +190,18 @@ enlargedPhoto.style.cssText = `
 photoOverlay.appendChild(enlargedPhoto);
 document.body.appendChild(photoOverlay);
 
-photoOverlay.addEventListener("click", () => {
+// Fecha a foto sem permitir que o clique
+// seja recebido novamente pelo sistema da galáxia.
+photoOverlay.addEventListener("click", (event) => {
+    event.stopPropagation();
+
     photoOverlay.style.display = "none";
-    selectedPhoto = null;
+    enlargedPhoto.src = "";
 });
-const pointer = new THREE.Vector2();
+
+// ========================================
+// CLIQUE NOS CORAÇÕES
+// ========================================
 
 function handleHeartClick(event) {
     if (!experienceStarted) {
@@ -207,29 +214,22 @@ function handleHeartClick(event) {
     pointer.y =
         -(event.clientY / window.innerHeight) * 2 + 1;
 
-    raycaster.setFromCamera(
-        pointer,
-        camera
-    );
+    raycaster.setFromCamera(pointer, camera);
 
-    const intersections =
-        raycaster.intersectObjects(
-            hearts.children,
-            true
-        );
+    const intersections = raycaster.intersectObjects(
+        hearts.children,
+        true
+    );
 
     if (intersections.length === 0) {
         return;
     }
 
-    const randomIndex =
-        Math.floor(
-            Math.random() *
-            heartMessages.length
-        );
+    const randomIndex = Math.floor(
+        Math.random() * heartMessages.length
+    );
 
-    heartMessage.textContent =
-        heartMessages[randomIndex];
+    heartMessage.textContent = heartMessages[randomIndex];
 
     heartMessage.classList.add("visible");
 
@@ -240,17 +240,28 @@ function handleHeartClick(event) {
     }, 3500);
 }
 
-window.addEventListener(
-    "click",
-    handleHeartClick
-);
+window.addEventListener("click", handleHeartClick);
+
+// ========================================
+// CLIQUE NAS FOTOS
+// ========================================
+
 function handlePhotoClick(event) {
-    if (!experienceStarted || photoOverlay.style.display === "flex") {
+    if (!experienceStarted) {
         return;
     }
 
-    pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
-    pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+    if (photoOverlay.style.display === "flex") {
+        return;
+    }
+
+    const rect = renderer.domElement.getBoundingClientRect();
+
+    pointer.x =
+        ((event.clientX - rect.left) / rect.width) * 2 - 1;
+
+    pointer.y =
+        -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
     raycaster.setFromCamera(pointer, camera);
 
@@ -259,13 +270,46 @@ function handlePhotoClick(event) {
         true
     );
 
-    if (intersections.length === 0) return;
+    if (intersections.length === 0) {
+        return;
+    }
 
-    const photo = intersections[0].object;
+    // Procura a foto mesmo quando o clique
+    // atinge um objeto filho da imagem.
+    let photo = null;
 
-    if (!photo.material.map) return;
+    for (const hit of intersections) {
+        let object = hit.object;
 
-    enlargedPhoto.src = photo.material.map.image.src;
+        while (object && object !== photos) {
+            if (
+                object.isMesh &&
+                object.material &&
+                object.material.map
+            ) {
+                photo = object;
+                break;
+            }
+
+            object = object.parent;
+        }
+
+        if (photo) {
+            break;
+        }
+    }
+
+    if (!photo) {
+        return;
+    }
+
+    const texture = photo.material.map;
+
+    if (!texture.image || !texture.image.src) {
+        return;
+    }
+
+    enlargedPhoto.src = texture.image.src;
     photoOverlay.style.display = "flex";
 }
 
@@ -284,6 +328,11 @@ startButton.addEventListener("click", () => {
 
     cinematicCamera.restart();
 });
+
+// ========================================
+// VISIBILIDADE DA PÁGINA
+// ========================================
+
 let pageVisible = true;
 
 document.addEventListener(
@@ -304,9 +353,9 @@ document.addEventListener(
 function animate() {
     requestAnimationFrame(animate);
 
-if (!pageVisible) {
-    return;
-}
+    if (!pageVisible) {
+        return;
+    }
 
     const deltaTime = clock.getDelta();
     const elapsedTime = clock.elapsedTime;
@@ -315,7 +364,7 @@ if (!pageVisible) {
         ? elapsedTime - experienceStartTime
         : 0;
 
-    // Câmera cinematográfica após o clique
+    // Câmera cinematográfica
     if (experienceStarted) {
         cinematicCamera.update(deltaTime);
     }
@@ -338,17 +387,6 @@ if (!pageVisible) {
     // Galáxia
     galaxy.rotation.y += 0.0004;
 
-    // Fotos flutuando na galáxia
-photos.children.forEach((photo) => {
-    const data = photo.userData;
-
-    photo.position.y =
-        data.baseY +
-        Math.sin(elapsedTime * 1.2 + data.floatOffset) * 0.2;
-
-    photo.lookAt(camera.position);
-});
-
     // Nebulosas
     nebulas.rotation.y += 0.0001;
     nebulas.rotation.z += 0.00003;
@@ -356,11 +394,8 @@ photos.children.forEach((photo) => {
     // Lua orbitando
     moonAngle += 0.005;
 
-    moon.position.x =
-        Math.cos(moonAngle) * 4;
-
-    moon.position.z =
-        Math.sin(moonAngle) * 4;
+    moon.position.x = Math.cos(moonAngle) * 4;
+    moon.position.z = Math.sin(moonAngle) * 4;
 
     moon.rotation.y += 0.002;
 
@@ -371,20 +406,16 @@ photos.children.forEach((photo) => {
         data.orbitAngle += data.orbitSpeed;
 
         heart.position.x =
-            Math.cos(data.orbitAngle) *
-            data.orbitRadius;
+            Math.cos(data.orbitAngle) * data.orbitRadius;
 
         heart.position.z =
-            Math.sin(data.orbitAngle) *
-            data.orbitRadius;
+            Math.sin(data.orbitAngle) * data.orbitRadius;
 
         heart.position.y =
             data.baseY +
             Math.sin(
-                elapsedTime * 1.5 +
-                data.floatOffset
-            ) *
-            0.25;
+                elapsedTime * 1.5 + data.floatOffset
+            ) * 0.25;
 
         heart.rotation.y += 0.01;
         heart.rotation.z += 0.004;
@@ -397,20 +428,16 @@ photos.children.forEach((photo) => {
         data.orbitAngle += data.orbitSpeed;
 
         flower.position.x =
-            Math.cos(data.orbitAngle) *
-            data.orbitRadius;
+            Math.cos(data.orbitAngle) * data.orbitRadius;
 
         flower.position.z =
-            Math.sin(data.orbitAngle) *
-            data.orbitRadius;
+            Math.sin(data.orbitAngle) * data.orbitRadius;
 
         flower.position.y =
             data.baseY +
             Math.sin(
-                elapsedTime * 1.2 +
-                data.floatOffset
-            ) *
-            0.3;
+                elapsedTime * 1.2 + data.floatOffset
+            ) * 0.3;
 
         flower.rotation.z += 0.006;
         flower.rotation.y += 0.003;
@@ -420,15 +447,13 @@ photos.children.forEach((photo) => {
     messages.children.forEach((message) => {
         const data = message.userData;
 
-        const messageTime =
-            experienceTime - data.delay;
+        const messageTime = experienceTime - data.delay;
 
-        const fadeProgress =
-            THREE.MathUtils.clamp(
-                messageTime / data.fadeDuration,
-                0,
-                1
-            );
+        const fadeProgress = THREE.MathUtils.clamp(
+            messageTime / data.fadeDuration,
+            0,
+            1
+        );
 
         const smoothFade =
             fadeProgress *
@@ -442,28 +467,29 @@ photos.children.forEach((photo) => {
             Math.sin(
                 experienceTime * data.floatSpeed +
                 data.floatOffset
-            ) *
-            (data.highlighted ? 0.12 : 0.18);
+            ) * (data.highlighted ? 0.12 : 0.18);
 
-        if (
-            data.highlighted &&
-            fadeProgress > 0
-        ) {
+        if (data.highlighted && fadeProgress > 0) {
             const pulse =
-                1 +
-                Math.sin(
-                    experienceTime * 2
-                ) *
-                0.035;
+                1 + Math.sin(experienceTime * 2) * 0.035;
 
-            message.scale.x =
-                data.originalScaleX *
-                pulse;
-
-            message.scale.y =
-                data.originalScaleY *
-                pulse;
+            message.scale.x = data.originalScaleX * pulse;
+            message.scale.y = data.originalScaleY * pulse;
         }
+    });
+
+    // Fotos flutuando
+    photos.children.forEach((photo) => {
+        const data = photo.userData;
+
+        photo.position.y =
+            data.baseY +
+            Math.sin(
+                elapsedTime * 1.2 + data.floatOffset
+            ) * 0.2;
+
+        // Mantém as fotos voltadas para a câmera
+        photo.lookAt(camera.position);
     });
 
     // Renderização com Bloom
@@ -474,7 +500,7 @@ photos.children.forEach((photo) => {
 animate();
 
 // ========================================
-// REDIMENSIONAMENTO OTIMIZADO
+// REDIMENSIONAMENTO
 // ========================================
 
 let resizeTimeout;
@@ -486,11 +512,9 @@ window.addEventListener("resize", () => {
         const width = window.innerWidth;
         const height = window.innerHeight;
 
-        // Atualiza a câmera
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
 
-        // Ajusta a resolução conforme o dispositivo
         renderer.setPixelRatio(
             Math.min(
                 window.devicePixelRatio,
@@ -498,17 +522,8 @@ window.addEventListener("resize", () => {
             )
         );
 
-        // Atualiza o renderizador
-        renderer.setSize(
-            width,
-            height,
-            false
-        );
+        renderer.setSize(width, height, false);
 
-        // Atualiza o Bloom
-        composer.setSize(
-            width,
-            height
-        );
+        composer.setSize(width, height);
     }, 100);
 });
