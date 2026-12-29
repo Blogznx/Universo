@@ -15,7 +15,6 @@ export function createPhotos() {
     const group = new THREE.Group();
     const loader = new THREE.TextureLoader();
 
-    const photoObjects = [];
     const radius = 8;
 
     photoPaths.forEach((path, index) => {
@@ -28,8 +27,7 @@ export function createPhotos() {
 
                 const material = new THREE.MeshBasicMaterial({
                     map: texture,
-                    side: THREE.DoubleSide,
-                    transparent: true
+                    side: THREE.DoubleSide
                 });
 
                 const photo = new THREE.Mesh(geometry, material);
@@ -45,7 +43,7 @@ export function createPhotos() {
 
                 photo.lookAt(0, 0, 0);
 
-                // Moldura luminosa
+                // MOLDURA ROSA
                 const frameGeometry = new THREE.EdgesGeometry(
                     new THREE.PlaneGeometry(1.92, 1.47)
                 );
@@ -64,12 +62,12 @@ export function createPhotos() {
                 frame.position.z = 0.015;
                 photo.add(frame);
 
-                // Luz decorativa ao redor
+                // BRILHO AO REDOR DA FOTO
                 const glow = new THREE.Sprite(
                     new THREE.SpriteMaterial({
                         color: 0xff69b4,
                         transparent: true,
-                        opacity: 0.18,
+                        opacity: 0.2,
                         blending: THREE.AdditiveBlending,
                         depthWrite: false
                     })
@@ -77,15 +75,49 @@ export function createPhotos() {
 
                 glow.scale.set(2.5, 2, 1);
                 glow.position.z = -0.04;
-
                 photo.add(glow);
+
+                // PEQUENAS ESTRELAS
+                const particles = new THREE.Group();
+
+                for (let i = 0; i < 18; i++) {
+                    const starGeometry = new THREE.SphereGeometry(
+                        0.025,
+                        6,
+                        6
+                    );
+
+                    const starMaterial = new THREE.MeshBasicMaterial({
+                        color: i % 2 === 0 ? 0xffb6dc : 0xffffff
+                    });
+
+                    const star = new THREE.Mesh(
+                        starGeometry,
+                        starMaterial
+                    );
+
+                    const particleAngle = Math.random() * Math.PI * 2;
+                    const distance = 1.1 + Math.random() * 0.65;
+
+                    star.position.set(
+                        Math.cos(particleAngle) * distance,
+                        Math.sin(particleAngle) * distance * 0.75,
+                        0.05 + Math.random() * 0.15
+                    );
+
+                    star.userData.floatOffset = Math.random() * Math.PI * 2;
+                    star.userData.baseScale = 0.7 + Math.random() * 0.8;
+
+                    particles.add(star);
+                }
+
+                photo.add(particles);
 
                 photo.userData.baseY = photo.position.y;
                 photo.userData.floatOffset = index;
-                photo.userData.originalScale = 1;
+                photo.userData.particles = particles;
 
                 group.add(photo);
-                photoObjects.push(photo);
             },
             undefined,
             (error) => {
@@ -93,8 +125,6 @@ export function createPhotos() {
             }
         );
     });
-
-    group.userData.photoObjects = photoObjects;
 
     return group;
 }
