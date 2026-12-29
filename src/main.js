@@ -172,6 +172,8 @@ photoOverlay.style.cssText = `
     z-index: 99999;
     cursor: pointer;
     backdrop-filter: blur(8px);
+    opacity: 0;
+    transition: opacity 350ms ease;
 `;
 
 const enlargedPhoto = document.createElement("img");
@@ -183,20 +185,44 @@ enlargedPhoto.style.cssText = `
     height: auto;
     object-fit: contain;
     border: 3px solid #ffb6dc;
-    border-radius: 16px;
-    box-shadow: 0 0 35px #ff69b4;
+    border-radius: 18px;
+    box-shadow:
+        0 0 20px #ff69b4,
+        0 0 45px #ff1493,
+        0 0 75px rgba(255, 105, 180, 0.5);
+    opacity: 0;
+    transform: scale(0.65);
+    transition:
+        transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        opacity 350ms ease;
 `;
 
 photoOverlay.appendChild(enlargedPhoto);
 document.body.appendChild(photoOverlay);
 
-// Fecha a foto sem permitir que o clique
-// seja recebido novamente pelo sistema da galáxia.
+// ========================================
+// FECHAR FOTO
+// ========================================
+
+let photoCloseTimeout;
+
 photoOverlay.addEventListener("click", (event) => {
     event.stopPropagation();
 
-    photoOverlay.style.display = "none";
-    enlargedPhoto.src = "";
+    if (photoOverlay.style.display !== "flex") {
+        return;
+    }
+
+    clearTimeout(photoCloseTimeout);
+
+    enlargedPhoto.style.opacity = "0";
+    enlargedPhoto.style.transform = "scale(0.65)";
+    photoOverlay.style.opacity = "0";
+
+    photoCloseTimeout = setTimeout(() => {
+        photoOverlay.style.display = "none";
+        enlargedPhoto.src = "";
+    }, 350);
 });
 
 // ========================================
@@ -205,6 +231,10 @@ photoOverlay.addEventListener("click", (event) => {
 
 function handleHeartClick(event) {
     if (!experienceStarted) {
+        return;
+    }
+
+    if (photoOverlay.style.display === "flex") {
         return;
     }
 
@@ -270,12 +300,6 @@ function handlePhotoClick(event) {
         true
     );
 
-    if (intersections.length === 0) {
-        return;
-    }
-
-    // Procura a foto mesmo quando o clique
-    // atinge um objeto filho da imagem.
     let photo = null;
 
     for (const hit of intersections) {
@@ -309,8 +333,32 @@ function handlePhotoClick(event) {
         return;
     }
 
+    clearTimeout(photoCloseTimeout);
+
     enlargedPhoto.src = texture.image.src;
+
     photoOverlay.style.display = "flex";
+
+    photoOverlay.style.transition = "none";
+    photoOverlay.style.opacity = "0";
+
+    enlargedPhoto.style.transition = "none";
+    enlargedPhoto.style.opacity = "0";
+    enlargedPhoto.style.transform = "scale(0.65)";
+
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            photoOverlay.style.transition =
+                "opacity 350ms ease";
+
+            enlargedPhoto.style.transition =
+                "transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 350ms ease";
+
+            photoOverlay.style.opacity = "1";
+            enlargedPhoto.style.opacity = "1";
+            enlargedPhoto.style.transform = "scale(1)";
+        });
+    });
 }
 
 window.addEventListener("click", handlePhotoClick);
@@ -364,7 +412,6 @@ function animate() {
         ? elapsedTime - experienceStartTime
         : 0;
 
-    // Câmera cinematográfica
     if (experienceStarted) {
         cinematicCamera.update(deltaTime);
     }
@@ -488,15 +535,13 @@ function animate() {
                 elapsedTime * 1.2 + data.floatOffset
             ) * 0.2;
 
-        // Mantém as fotos voltadas para a câmera
         photo.lookAt(camera.position);
     });
 
-    // Renderização com Bloom
+    // Renderização
     composer.render();
 }
 
-// Inicia a animação
 animate();
 
 // ========================================
@@ -523,7 +568,6 @@ window.addEventListener("resize", () => {
         );
 
         renderer.setSize(width, height, false);
-
         composer.setSize(width, height);
     }, 100);
 });
