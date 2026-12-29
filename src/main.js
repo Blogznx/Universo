@@ -1,5 +1,6 @@
 import "./style.css";
 import "./core/loadingManager.js";
+import { createPhotos } from "./objects/photos.js";
 import * as THREE from "three";
 
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -126,6 +127,7 @@ const flowers = createFlowers();
 const messages = createMessages();
 const stars = createStars();
 const galaxy = createGalaxy();
+const photos = createPhotos();
 
 // ========================================
 // ADICIONA TUDO À CENA
@@ -142,6 +144,7 @@ scene.add(flowers);
 scene.add(messages);
 scene.add(stars);
 scene.add(galaxy);
+scene.add(photos);
 
 
 // ========================================
@@ -274,6 +277,17 @@ if (!pageVisible) {
 
     // Galáxia
     galaxy.rotation.y += 0.0004;
+
+    // Fotos flutuando na galáxia
+photos.children.forEach((photo) => {
+    const data = photo.userData;
+
+    photo.position.y =
+        data.baseY +
+        Math.sin(elapsedTime * 1.2 + data.floatOffset) * 0.2;
+
+    photo.lookAt(camera.position);
+});
 
     // Nebulosas
     nebulas.rotation.y += 0.0001;
