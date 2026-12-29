@@ -33,10 +33,7 @@ import { createPhotos } from "./objects/photos.js";
 // CONTROLES DA CÂMERA
 // ========================================
 
-const controls = new OrbitControls(
-    camera,
-    renderer.domElement
-);
+const controls = new OrbitControls(camera, renderer.domElement);
 
 controls.enableDamping = true;
 controls.dampingFactor = 0.05;
@@ -56,10 +53,7 @@ controls.touches = {
 // CÂMERA CINEMATOGRÁFICA
 // ========================================
 
-const cinematicCamera = createCinematicCamera(
-    camera,
-    controls
-);
+const cinematicCamera = createCinematicCamera(camera, controls);
 
 // ========================================
 // TELA INICIAL
@@ -74,7 +68,7 @@ let experienceStartTime = 0;
 controls.enabled = false;
 
 // ========================================
-// MENSAGEM DOS CORAÇÕES
+// MENSAGENS DOS CORAÇÕES
 // ========================================
 
 const heartMessage = document.getElementById("heart-message");
@@ -92,23 +86,15 @@ const heartMessages = [
 let heartMessageTimeout;
 
 // ========================================
-// LUZES
+// LUZES E BLOOM
 // ========================================
 
 createLights(scene);
 
-// ========================================
-// BLOOM
-// ========================================
-
-const composer = createBloom(
-    renderer,
-    scene,
-    camera
-);
+const composer = createBloom(renderer, scene, camera);
 
 // ========================================
-// OBJETOS DA CENA
+// OBJETOS
 // ========================================
 
 const planet = createPlanet();
@@ -125,7 +111,7 @@ const galaxy = createGalaxy();
 const photos = createPhotos();
 
 // ========================================
-// ADICIONA À CENA
+// ADICIONAR À CENA
 // ========================================
 
 scene.add(planet);
@@ -146,7 +132,6 @@ scene.add(photos);
 // ========================================
 
 const clock = new THREE.Clock();
-
 let moonAngle = 0;
 
 // ========================================
@@ -155,6 +140,16 @@ let moonAngle = 0;
 
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
+
+// ========================================
+// CAMADA DE INTERAÇÃO
+// ========================================
+
+// Os objetos principais ficam na camada 0.
+// As partículas decorativas não serão usadas
+// para selecionar fotos ou corações.
+
+raycaster.layers.set(0);
 
 // ========================================
 // AMPLIAÇÃO DAS FOTOS
@@ -209,9 +204,7 @@ let photoCloseTimeout;
 photoOverlay.addEventListener("click", (event) => {
     event.stopPropagation();
 
-    if (photoOverlay.style.display !== "flex") {
-        return;
-    }
+    if (photoOverlay.style.display !== "flex") return;
 
     clearTimeout(photoCloseTimeout);
 
@@ -226,21 +219,40 @@ photoOverlay.addEventListener("click", (event) => {
 });
 
 // ========================================
+// COORDENADAS DO CLIQUE
+// ========================================
+
+function updatePointer(event) {
+    const rect = renderer.domElement.getBoundingClientRect();
+
+    if (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+    ) {
+        return false;
+    }
+
+    pointer.x =
+        ((event.clientX - rect.left) / rect.width) * 2 - 1;
+
+    pointer.y =
+        -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(pointer, camera);
+
+    return true;
+}
+
+// ========================================
 // CLIQUE NOS CORAÇÕES
 // ========================================
 
 function handleHeartClick(event) {
     if (!experienceStarted) return;
-
     if (photoOverlay.style.display === "flex") return;
-
-    pointer.x =
-        (event.clientX / window.innerWidth) * 2 - 1;
-
-    pointer.y =
-        -(event.clientY / window.innerHeight) * 2 + 1;
-
-    raycaster.setFromCamera(pointer, camera);
+    if (!updatePointer(event)) return;
 
     const intersections = raycaster.intersectObjects(
         hearts.children,
@@ -263,33 +275,21 @@ function handleHeartClick(event) {
     }, 3500);
 }
 
-window.addEventListener("click", handleHeartClick);
-
 // ========================================
 // CLIQUE NAS FOTOS
 // ========================================
 
 function handlePhotoClick(event) {
     if (!experienceStarted) return;
-
     if (photoOverlay.style.display === "flex") return;
-
-    const rect = renderer.domElement.getBoundingClientRect();
-
-    pointer.x =
-        ((event.clientX - rect.left) / rect.width) * 2 - 1;
-
-    pointer.y =
-        -((event.clientY - rect.top) / rect.height) * 2 + 1;
-
-    raycaster.setFromCamera(pointer, camera);
+    if (!updatePointer(event)) return;
 
     const intersections = raycaster.intersectObjects(
         photos.children,
         true
     );
 
-    let photo = null;
+    let selectedPhoto = null;
 
     for (const hit of intersections) {
         let object = hit.object;
@@ -298,27 +298,33 @@ function handlePhotoClick(event) {
             if (
                 object.isMesh &&
                 object.material &&
+                !Array.isArray(object.material) &&
                 object.material.map
             ) {
-                photo = object;
+                selectedPhoto = object;
                 break;
             }
 
             object = object.parent;
         }
 
-        if (photo) break;
+        if (selectedPhoto) break;
     }
 
-    if (!photo) return;
+    if (!selectedPhoto) return;
 
-    const texture = photo.material.map;
+    const texture = selectedPhoto.material.map;
 
-    if (!texture.image || !texture.image.src) return;
+    if (!texture || !texture.image) return;
+
+    const imageSource = texture.image.currentSrc ||
+        texture.image.src;
+
+    if (!imageSource) return;
 
     clearTimeout(photoCloseTimeout);
 
-    enlargedPhoto.src = texture.image.src;
+    enlargedPhoto.src = imageSource;
 
     photoOverlay.style.display = "flex";
     photoOverlay.style.transition = "none";
@@ -343,7 +349,58 @@ function handlePhotoClick(event) {
     });
 }
 
-window.addEventListener("click", handlePhotoClick);
+// ========================================
+// EVENTOS DE CLIQUE
+// ========================================
+
+// Um único evento controla as duas interações.
+// A foto tem prioridade quando selecionada.
+
+function handleSceneClick(event) {
+    if (!experienceStarted) return;
+    if (photoOverlay.style.display === "flex") return;
+
+    if (!updatePointer(event)) return;
+
+    const photoHits = raycaster.intersectObjects(
+        photos.children,
+        true
+    );
+
+    let photoFound = false;
+
+    for (const hit of photoHits) {
+        let object = hit.object;
+
+        while (object && object !== photos) {
+            if (
+                object.isMesh &&
+                object.material &&
+                !Array.isArray(object.material) &&
+                object.material.map
+            ) {
+                photoFound = true;
+                break;
+            }
+
+            object = object.parent;
+        }
+
+        if (photoFound) break;
+    }
+
+    if (photoFound) {
+        handlePhotoClick(event);
+        return;
+    }
+
+    handleHeartClick(event);
+}
+
+renderer.domElement.addEventListener(
+    "click",
+    handleSceneClick
+);
 
 // ========================================
 // BOTÃO INICIAL
@@ -356,6 +413,8 @@ startButton.addEventListener("click", () => {
 
     intro.classList.add("hidden");
 
+    controls.enabled = true;
+
     cinematicCamera.restart();
 });
 
@@ -365,16 +424,13 @@ startButton.addEventListener("click", () => {
 
 let pageVisible = true;
 
-document.addEventListener(
-    "visibilitychange",
-    () => {
-        pageVisible = !document.hidden;
+document.addEventListener("visibilitychange", () => {
+    pageVisible = !document.hidden;
 
-        if (pageVisible) {
-            clock.getDelta();
-        }
+    if (pageVisible) {
+        clock.getDelta();
     }
-);
+});
 
 // ========================================
 // ANIMAÇÃO
@@ -517,7 +573,6 @@ function animate() {
 
         photo.lookAt(camera.position);
 
-        // ANIMAÇÃO DAS PEQUENAS ESTRELAS
         if (data.particles) {
             data.particles.children.forEach((star) => {
                 const offset = star.userData.floatOffset;
